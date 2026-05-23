@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>插装式封装对比：TO vs SIP vs DIP vs PGA | 引脚内收 + DIP长边修正</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Roboto', 'Noto Sans', sans-serif;
+        }
+        
+        .container {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        #canvas-container {
+            flex: 3;
+            position: relative;
+            background-color: #111217;
+            background-image: radial-gradient(circle at 20% 30%, rgba(30, 40, 60, 0.5) 0%, #0a0a0f 100%);
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        
+        .info-panel {
+            flex: 1.2;
+            background: rgba(20, 22, 32, 0.92);
+            backdrop-filter: blur(10px);
+            color: #eef;
+            border-left: 1px solid rgba(100, 150, 255, 0.3);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            box-shadow: -5px 0 25px rgba(0,0,0,0.3);
+            z-index: 10;
+            font-size: 14px;
+        }
+        
+        .header {
+            padding: 20px 24px 12px;
+            border-bottom: 1px solid rgba(100, 150, 255, 0.4);
+            background: linear-gradient(90deg, rgba(30, 40, 70, 0.9), rgba(20, 22, 40, 0.9));
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #fff, #88aaff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .header p {
+            margin: 8px 0 0;
+            font-size: 0.85rem;
+            color: #aac;
+        }
+        
+        .tab-nav {
+            display: flex;
+            padding: 12px 20px 0;
+            gap: 8px;
+            background: rgba(0,0,0,0.2);
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            background: rgba(50, 55, 80, 0.6);
+            border: none;
+            color: #ccd;
+            padding: 8px 18px;
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(4px);
+            font-family: inherit;
+        }
+        .tab-btn:hover {
+            background: rgba(80, 100, 160, 0.7);
+            color: white;
+        }
+        .tab-btn.active {
+            background: #2a6df0;
+            color: white;
+            box-shadow: 0 2px 8px rgba(42, 109, 240, 0.4);
+        }
+        
+        .content-area {
+            flex: 1;
+            padding: 20px 24px;
+            overflow-y: auto;
+        }
+        
+        .package-card {
+            background: rgba(25, 28, 42, 0.7);
+            border-radius: 20px;
+            padding: 18px;
+            margin-bottom: 24px;
+            border-left: 4px solid #2a6df0;
+            backdrop-filter: blur(4px);
+        }
+        .package-card h3 {
+            margin: 0 0 8px;
+            font-size: 1.6rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .package-badge {
+            font-size: 0.8rem;
+            background: #2a6df0;
+            padding: 4px 10px;
+            border-radius: 40px;
+            font-weight: normal;
+        }
+        .spec-grid {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 8px 12px;
+            margin: 16px 0;
+            background: rgba(0,0,0,0.3);
+            padding: 12px;
+            border-radius: 14px;
+        }
+        .spec-label {
+            font-weight: 600;
+            color: #9ab;
+        }
+        .spec-value {
+            color: #eef;
+        }
+        .desc-text {
+            line-height: 1.5;
+            margin: 12px 0;
+            color: #cdd;
+        }
+        .tag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .tag {
+            background: rgba(42, 109, 240, 0.2);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: #aaf;
+        }
+        
+        .compare-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+            background: rgba(0,0,0,0.3);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        .compare-table th, .compare-table td {
+            padding: 10px 8px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .compare-table th {
+            background: rgba(42, 109, 240, 0.3);
+            font-weight: 600;
+        }
+        
+        .content-area::-webkit-scrollbar {
+            width: 6px;
+        }
+        .content-area::-webkit-scrollbar-track {
+            background: #1a1c2a;
+        }
+        .content-area::-webkit-scrollbar-thumb {
+            background: #2a6df0;
+            border-radius: 10px;
+        }
+        
+        .controls-hint {
+            position: absolute;
+            bottom: 15px;
+            left: 20px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #ccc;
+            pointer-events: none;
+            z-index: 20;
+            font-family: monospace;
+        }
+        
+        @media (max-width: 800px) {
+            .container {
+                flex-direction: column;
+            }
+            #canvas-container {
+                flex: 2;
+                min-height: 300px;
+            }
+            .info-panel {
+                flex: 1.2;
+                max-height: 45%;
+            }
+            .header h1 { font-size: 1.4rem; }
+            .tab-btn { padding: 5px 14px; font-size: 0.85rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div id="canvas-container"></div>
+    <div class="info-panel">
+        <div class="header">
+            <h1>📦 插装式封装对比</h1>
+            <p>TO · SIP · DIP(长边引脚) · PGA | 引脚严格内收 · 精准示意</p>
+        </div>
+        <div class="tab-nav">
+            <button class="tab-btn active" data-pkg="to">🔘 TO 封装</button>
+            <button class="tab-btn" data-pkg="sip">📏 SIP 封装</button>
+            <button class="tab-btn" data-pkg="dip">📟 DIP 封装</button>
+            <button class="tab-btn" data-pkg="pga">🔲 PGA 封装</button>
+        </div>
+        <div class="content-area" id="content-area">
+            <div style="text-align:center; padding:40px;">加载中...</div>
+        </div>
+    </div>
+    <div class="controls-hint">🖱️ 鼠标拖拽旋转 | 右键平移 | 滚动缩放</div>
+</div>
+
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+        }
+    }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+    
+    // 初始化场景
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111217);
+    scene.fog = new THREE.FogExp2(0x111217, 0.008);
+    
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+    camera.position.set(5, 4, 7);
+    camera.lookAt(0, 0.5, 0);
+    
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+    
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(container.clientWidth, container.clientHeight);
+    labelRenderer.domElement.style.position = 'absolute';
+    labelRenderer.domElement.style.top = '0px';
+    labelRenderer.domElement.style.left = '0px';
+    labelRenderer.domElement.style.pointerEvents = 'none';
+    container.appendChild(labelRenderer.domElement);
+    
+    // 灯光
+    const ambientLight = new THREE.AmbientLight(0x404060);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+    dirLight.position.set(2, 5, 3);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+    const backLight = new THREE.DirectionalLight(0x88aaff, 0.5);
+    backLight.position.set(-2, 1, -3);
+    scene.add(backLight);
+    const fillLight = new THREE.PointLight(0xaa8866, 0.3);
+    fillLight.position.set(1, 2, 2);
+    scene.add(fillLight);
+    
+    const gridHelper = new THREE.GridHelper(12, 20, 0x3399ff, 0x224466);
+    gridHelper.position.y = -0.6;
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.35;
+    scene.add(gridHelper);
+    
+    const planeMat = new THREE.MeshStandardMaterial({ color: 0x1a1f2a, roughness: 0.6, metalness: 0.1, transparent: true, opacity: 0.3 });
+    const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), planeMat);
+    groundPlane.rotation.x = -Math.PI / 2;
+    groundPlane.position.y = -0.58;
+    groundPlane.receiveShadow = true;
+    scene.add(groundPlane);
+    
+    // 存储封装
+    const packages = {
+        to: { mesh: null, label: null, position: [-2.2, 0, 1.2] },
+        sip: { mesh: null, label: null, position: [2.2, 0, 1.2] },
+        dip: { mesh: null, label: null, position: [-1.8, 0, -1.5] },
+        pga: { mesh: null, label: null, position: [2.2, 0, -1.5] }
+    };
+    
+    function makeLabel(text, color = '#ffffff', bgOpacity = '0.7') {
+        const div = document.createElement('div');
+        div.textContent = text;
+        div.style.color = color;
+        div.style.fontSize = '20px';
+        div.style.fontWeight = 'bold';
+        div.style.textShadow = '1px 1px 0px black';
+        div.style.background = `rgba(20, 30, 55, ${bgOpacity})`;
+        div.style.padding = '6px 16px';
+        div.style.borderRadius = '30px';
+        div.style.borderLeft = `4px solid ${color}`;
+        div.style.fontFamily = 'system-ui, "Segoe UI"';
+        div.style.backdropFilter = 'blur(6px)';
+        div.style.pointerEvents = 'none';
+        return new CSS2DObject(div);
+    }
+    
+    // ------------------- TO 封装 -------------------
+    function createTO() {
+        const group = new THREE.Group();
+        const bodyGeo = new THREE.CylinderGeometry(0.9, 0.85, 0.6, 48);
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0xccaa88, metalness: 0.85, roughness: 0.3, emissive: 0x221100 });
+        const body = new THREE.Mesh(bodyGeo, metalMat);
+        body.castShadow = true;
+        body.position.y = 0.1;
+        group.add(body);
+        
+        const capGeo = new THREE.CylinderGeometry(0.82, 0.9, 0.12, 48);
+        const capMat = new THREE.MeshStandardMaterial({ color: 0xddbb99, metalness: 0.9, roughness: 0.2 });
+        const cap = new THREE.Mesh(capGeo, capMat);
+        cap.position.y = 0.44;
+        group.add(cap);
+        
+        const baseGeo = new THREE.CylinderGeometry(0.95, 0.95, 0.08, 48);
+        const baseMat = new THREE.MeshStandardMaterial({ color: 0xaa8866, metalness: 0.7 });
+        const base = new THREE.Mesh(baseGeo, baseMat);
+        base.position.y = -0.22;
+        group.add(base);
+        
+        const pinMat = new THREE.MeshStandardMaterial({ color: 0xccccdd, metalness: 0.6, roughness: 0.4 });
+        const pinL = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.55, 12), pinMat);
+        pinL.position.set(-0.65, -0.45, 0);
+        pinL.rotation.x = 0.2;
+        pinL.castShadow = true;
+        const pinR = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.55, 12), pinMat);
+        pinR.position.set(0.65, -0.45, 0);
+        pinR.rotation.x = 0.2;
+        pinR.castShadow = true;
+        group.add(pinL);
+        group.add(pinR);
+        
+        const ringGeo = new THREE.TorusGeometry(0.86, 0.05, 32, 100);
+        const ringMat = new THREE.MeshStandardMaterial({ color: 0xeedd99, metalness: 0.95 });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.28;
+        group.add(ring);
+        return group;
+    }
+    
+    // ------------------- SIP 封装 (单列引脚内收) -------------------
+    function createSIP() {
+        const group = new THREE.Group();
+        const bodyWidth = 1.2;
+        const bodyHeight = 0.45;
+        const bodyDepth = 0.9;
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x5a6e8c, roughness: 0.4, metalness: 0.1 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth, bodyHeight, bodyDepth), bodyMat);
+        body.castShadow = true;
+        body.position.y = 0;
+        group.add(body);
+        
+        const topMat = new THREE.MeshStandardMaterial({ color: 0x7890aa });
+        const topPlate = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth-0.1, 0.06, bodyDepth-0.1), topMat);
+        topPlate.position.y = 0.24;
+        group.add(topPlate);
+        
+        const pinMat = new THREE.MeshStandardMaterial({ color: 0xbfbfdf, metalness: 0.5 });
+        // 5个引脚，X范围从 -0.5 到 0.5 (完全在主体半宽0.6内)
+        const startX = -0.5;
+        const step = 0.25;
+        for (let i = 0; i < 5; i++) {
+            const pin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.12), pinMat);
+            pin.position.set(startX + i * step, -0.32, 0);
+            pin.castShadow = true;
+            group.add(pin);
+        }
+        return group;
+    }
+    
+    // ------------------- DIP 封装 (长边沿Z轴，引脚位于长边两侧，且内收) -------------------
+    function createDIP(pinCount = 14) {
+        const group = new THREE.Group();
+        // 主体长边沿Z轴，长度为2.2，宽度(X)为0.9，符合长条形，引脚沿Z方向排列在X方向两侧
+        const bodyLengthZ = 2.2;   // 长边尺寸 (引脚排列方向)
+        const bodyWidthX = 0.9;    // 宽度 (两侧引脚伸出的方向)
+        const bodyHeight = 0.4;
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3a4c6e, roughness: 0.5, metalness: 0.05 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(bodyWidthX, bodyHeight, bodyLengthZ), bodyMat);
+        body.castShadow = true;
+        group.add(body);
+        
+        // 顶部凹槽标识
+        const groove = new THREE.Mesh(new THREE.BoxGeometry(bodyWidthX-0.3, 0.08, bodyLengthZ-0.5), new THREE.MeshStandardMaterial({ color: 0x2a3c5a }));
+        groove.position.y = 0.22;
+        group.add(groove);
+        
+        const pinMat = new THREE.MeshStandardMaterial({ color: 0xbcbcda, metalness: 0.55 });
+        const spacing = 0.26;          // 引脚间距
+        const startZ = -0.9;           // 起始Z坐标，使引脚范围在主体长度内
+        const pinXOffset = 0.42;       // 引脚X偏移(半宽0.45，内收至0.42)
+        // 左侧引脚 (X负侧) 和右侧引脚 (X正侧) 各7个
+        for (let i = 0; i < 7; i++) {
+            const pinZ = startZ + i * spacing;
+            // 确保引脚Z范围在[-0.9, 0.66]内，主体半长1.1，完全内收
+            if (Math.abs(pinZ) <= 1.05) {
+                const leftPin = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.65, 0.13), pinMat);
+                leftPin.position.set(-pinXOffset, -0.32, pinZ);
+                leftPin.castShadow = true;
+                group.add(leftPin);
+                
+                const rightPin = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.65, 0.13), pinMat);
+                rightPin.position.set(pinXOffset, -0.32, pinZ);
+                rightPin.castShadow = true;
+                group.add(rightPin);
+            }
+        }
+        // 方向标识 (半圆缺口)
+        const notch = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), new THREE.MeshStandardMaterial({ color: 0xdd8866 }));
+        notch.position.set(0, 0.26, -1.05);
+        notch.scale.set(0.5, 0.2, 0.3);
+        group.add(notch);
+        return group;
+    }
+    
+    // ------------------- PGA 封装 (引脚网格完全内收) -------------------
+    function createPGA() {
+        const group = new THREE.Group();
+        const size = 1.45;
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x6f5e4a, metalness: 0.25, roughness: 0.6 });
+        const basePlate = new THREE.Mesh(new THREE.BoxGeometry(size, 0.35, size), bodyMat);
+        basePlate.castShadow = true;
+        group.add(basePlate);
+        
+        const topLayer = new THREE.Mesh(new THREE.BoxGeometry(size-0.12, 0.12, size-0.12), new THREE.MeshStandardMaterial({ color: 0x9e8b72, metalness: 0.15 }));
+        topLayer.position.y = 0.22;
+        group.add(topLayer);
+        
+        const pinMat = new THREE.MeshStandardMaterial({ color: 0xcfcfef, metalness: 0.7 });
+        const gridSize = 4;
+        const spacing = 0.4;
+        const start = -0.6;
+        for (let i = 0; i < gridSize; i++) {
+            for (let j = 0; j < gridSize; j++) {
+                const pinX = start + i * spacing;
+                const pinZ = start + j * spacing;
+                if (Math.abs(pinX) <= 0.68 && Math.abs(pinZ) <= 0.68) {
+                    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.45, 8), pinMat);
+                    pin.position.set(pinX, -0.28, pinZ);
+                    pin.castShadow = true;
+                    group.add(pin);
+                }
+            }
+        }
+        // 增加交错引脚，仍保持内收
+        const extraOffsets = [[-0.6, -0.6], [0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [0, 0.6], [0, -0.6], [0.6, 0], [-0.6, 0]];
+        extraOffsets.forEach(([xOff, zOff]) => {
+            if (Math.abs(xOff) <= 0.68 && Math.abs(zOff) <= 0.68) {
+                const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.45, 8), pinMat);
+                pin.position.set(xOff, -0.28, zOff);
+                pin.castShadow = true;
+                group.add(pin);
+            }
+        });
+        return group;
+    }
+    
+    // 构建模型
+    const toGroup = createTO();
+    toGroup.position.set(packages.to.position[0], packages.to.position[1], packages.to.position[2]);
+    scene.add(toGroup);
+    packages.to.mesh = toGroup;
+    
+    const sipGroup = createSIP();
+    sipGroup.position.set(packages.sip.position[0], packages.sip.position[1], packages.sip.position[2]);
+    scene.add(sipGroup);
+    packages.sip.mesh = sipGroup;
+    
+    const dipGroup = createDIP();
+    dipGroup.position.set(packages.dip.position[0], packages.dip.position[1], packages.dip.position[2]);
+    scene.add(dipGroup);
+    packages.dip.mesh = dipGroup;
+    
+    const pgaGroup = createPGA();
+    pgaGroup.position.set(packages.pga.position[0], packages.pga.position[1], packages.pga.position[2]);
+    scene.add(pgaGroup);
+    packages.pga.mesh = pgaGroup;
+    
+    // CSS2D标签
+    const toLabel = makeLabel('🔘 TO 封装', '#f9b83a');
+    toLabel.position.set(packages.to.position[0], packages.to.position[1] + 1.0, packages.to.position[2]);
+    scene.add(toLabel);
+    packages.to.label = toLabel;
+    
+    const sipLabel = makeLabel('📏 SIP 封装', '#6bc46d');
+    sipLabel.position.set(packages.sip.position[0], packages.sip.position[1] + 0.95, packages.sip.position[2]);
+    scene.add(sipLabel);
+    packages.sip.label = sipLabel;
+    
+    const dipLabel = makeLabel('📟 DIP 封装 (长边引脚)', '#5a9eff');
+    dipLabel.position.set(packages.dip.position[0], packages.dip.position[1] + 0.85, packages.dip.position[2]);
+    scene.add(dipLabel);
+    packages.dip.label = dipLabel;
+    
+    const pgaLabel = makeLabel('🔲 PGA 封装', '#bc7af9');
+    pgaLabel.position.set(packages.pga.position[0], packages.pga.position[1] + 0.9, packages.pga.position[2]);
+    scene.add(pgaLabel);
+    packages.pga.label = pgaLabel;
+    
+    // 轨道控制
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.zoomSpeed = 1.2;
+    controls.panSpeed = 0.8;
+    controls.rotateSpeed = 1.0;
+    controls.enableZoom = true;
+    controls.enablePan = true;
+    controls.target.set(0, 0.4, 0);
+    
+    window.addEventListener('resize', onWindowResize, false);
+    function onWindowResize() {
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+        labelRenderer.setSize(width, height);
+    }
+    
+    function render() {
+        controls.update();
+        renderer.render(scene, camera);
+        labelRenderer.render(scene, camera);
+        requestAnimationFrame(render);
+    }
+    render();
+    
+    // 数据展示
+    const detailsData = {
+        to: {
+            name: 'TO 封装 (Transistor Outline)',
+            full: '金属圆形外壳封装',
+            specs: [
+                { label: '外形特征', value: '圆柱形金属罐体，底部对称引脚，金属外壳本身可做电极（如集电极）' },
+                { label: '引脚排布', value: '圆形对称排列，引脚数2~12不等，典型间距2.54mm' },
+                { label: '典型尺寸', value: '直径8~22mm (TO-5: 8.5mm; TO-3: 约22mm)' },
+                { label: '材料', value: '金属（气密性）、陶瓷、塑料 (TO-92)' },
+                { label: '主要应用', value: '功率晶体管、稳压器、传感器、军工高可靠性设备' }
+            ],
+            desc: '最早的晶体管外形封装之一，金属外壳提供优异散热与电磁屏蔽。典型代表TO-3用于大功率场景，TO-5/TO-18用于小信号。因体积较大，逐步被TO-220等替代。',
+            tags: ['大功率', '金属屏蔽', '气密性强', '历史悠久']
+        },
+        sip: {
+            name: 'SIP 封装 (Single In-line Package)',
+            full: '单列直插封装',
+            specs: [
+                { label: '外形特征', value: '扁平长方形，一排引脚从底部单侧引出，引脚完全内收于封装宽度内' },
+                { label: '引脚排布', value: '单列直插，间距2.54mm或1.27mm，引脚数2~23' },
+                { label: '典型尺寸', value: '厚度0.5~1cm，宽度随引脚数变化，多数定制' },
+                { label: '材料', value: '塑料/陶瓷，常为模块灌封' },
+                { label: '主要应用', value: '电源隔离模块、电阻排、光耦、厚膜电路' }
+            ],
+            desc: '结构紧凑，比DIP节省PCB占用面积。常用于需要垂直插装的模块，引脚密度适中。本模型引脚严格位于封装体投影内，符合教材示意准确性。',
+            tags: ['紧凑设计', '单列引脚', '定制化', '电源模块']
+        },
+        dip: {
+            name: 'DIP 封装 (Dual In-line Package)',
+            full: '双列直插封装 (长边两侧引脚)',
+            specs: [
+                { label: '外形特征', value: '长方形，长边方向沿引脚排列，两侧对称垂直引脚，完全内收不超出塑封体' },
+                { label: '引脚排布', value: '双列对称，间距2.54mm，行间距7.62mm(0.3")或15.24mm(0.6")' },
+                { label: '引脚数', value: '6~64 (如DIP14, DIP40)' },
+                { label: '材料', value: '塑料(PDIP)、陶瓷(CDIP)' },
+                { label: '主要应用', value: '标准逻辑IC、存储器、单片机、原型开发' }
+            ],
+            desc: '由仙童半导体1964年发明，是经典的通孔插装封装。兼容面包板，焊接简单。模型采用长条形主体，引脚位于长边两侧，完全内收，更符合实际DIP外形。',
+            tags: ['经典封装', '面包板友好', '易于手工焊接', '长边引脚']
+        },
+        pga: {
+            name: 'PGA 封装 (Pin Grid Array)',
+            full: '插针网格阵列封装',
+            specs: [
+                { label: '外形特征', value: '方形或矩形，底部布满矩阵排列的插针，完全内藏于底板范围' },
+                { label: '引脚排布', value: '网格阵列，间距2.54mm，引脚数可达数百（64~447）' },
+                { label: '典型尺寸', value: '边长15~50mm，引脚长度约3.4mm' },
+                { label: '材料', value: '陶瓷CPGA、塑料PPGA' },
+                { label: '主要应用', value: '早期/现代CPU (Intel Pentium, AMD Athlon)，高性能ASIC' }
+            ],
+            desc: '引脚密度远高于DIP，适用于大规模集成电路。通常配合零插拔力插座(ZIF)使用。后期改进型如FCPGA将芯片倒装，散热更佳。本模型引脚矩阵严格位于基板轮廓内。',
+            tags: ['高引脚密度', '方形阵列', 'CPU常用', 'ZIF插座']
+        }
+    };
+    
+    const contentArea = document.getElementById('content-area');
+    function showPackage(pkgId) {
+        const data = detailsData[pkgId];
+        let specsHtml = '';
+        data.specs.forEach(s => {
+            specsHtml += `<div class="spec-label">${s.label}</div><div class="spec-value">${s.value}</div>`;
+        });
+        let tagsHtml = '';
+        data.tags.forEach(t => { tagsHtml += `<span class="tag">${t}</span>`; });
+        const html = `
+            <div class="package-card">
+                <h3>${data.name} <span class="package-badge">${data.full}</span></h3>
+                <div class="spec-grid">
+                    ${specsHtml}
+                </div>
+                <div class="desc-text">${data.desc}</div>
+                <div class="tag-list">${tagsHtml}</div>
+            </div>
+            <div style="background:rgba(0,0,0,0.4); border-radius:18px; padding:12px; margin-top:8px;">
+                <h4 style="margin:0 0 8px;">📊 四类插装式封装横向对比</h4>
+                <table class="compare-table">
+                    <tr><th>特性</th><th>TO</th><th>SIP</th><th>DIP</th><th>PGA</th></tr>
+                    <tr><td>引脚排列</td><td>圆形排列</td><td>单列</td><td>双列(长边两侧)</td><td>网格阵列</td></tr>
+                    <tr><td>引脚密度</td><td>低</td><td>中</td><td>中低</td><td>极高</td></tr>
+                    <tr><td>散热能力</td><td>优(金属壳)</td><td>一般</td><td>一般</td><td>需配散热器</td></tr>
+                    <tr><td>标准化程度</td><td>高(JEDEC)</td><td>多为定制</td><td>国际标准</td><td>高</td></tr>
+                    <tr><td>典型年代</td><td>1960s-今</td><td>1970s-今</td><td>1964-今</td><td>1980s-今</td></tr>
+                </table>
+                <p style="font-size:12px; color:#bcd; margin-top:12px;">✓ DIP模型已修正：长边沿引脚排列方向，引脚位于长边两侧且完全内收；所有封装引脚均不超出主体轮廓。</p>
+            </div>
+        `;
+        contentArea.innerHTML = html;
+    }
+    
+    const btns = document.querySelectorAll('.tab-btn');
+    btns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const pkg = btn.getAttribute('data-pkg');
+            btns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            showPackage(pkg);
+            // 高亮
+            for (let key in packages) {
+                if (packages[key].mesh) {
+                    packages[key].mesh.children.forEach(child => {
+                        if (child.isMesh && child.material) {
+                            if (child.material.emissiveIntensity) child.material.emissiveIntensity = 0;
+                        }
+                    });
+                }
+            }
+            const selected = packages[pkg];
+            if (selected && selected.mesh) {
+                selected.mesh.children.forEach(child => {
+                    if (child.isMesh && child.material && child.material.emissive !== undefined) {
+                        child.material.emissiveIntensity = 0.25;
+                        child.material.emissive.setHex(0x4488ff);
+                    }
+                });
+            }
+        });
+    });
+    
+    showPackage('to');
+    packages.to.mesh.children.forEach(child => {
+        if (child.isMesh && child.material && child.material.emissive !== undefined) {
+            child.material.emissiveIntensity = 0.2;
+            child.material.emissive.setHex(0x88aaff);
+        }
+    });
+    
+    // 星空装饰
+    const starGeometry = new THREE.BufferGeometry();
+    const starCount = 400;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+        starPositions[i*3] = (Math.random() - 0.5) * 200;
+        starPositions[i*3+1] = (Math.random() - 0.5) * 80;
+        starPositions[i*3+2] = (Math.random() - 0.5) * 100 - 50;
+    }
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0x88aaff, size: 0.08, transparent: true, opacity: 0.5 });
+    const stars = new THREE.Points(starGeometry, starMat);
+    scene.add(stars);
+</script>
+</body>
+</html>
